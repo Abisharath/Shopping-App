@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
+const path = require('path');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'secret_key_for_demo';
 
@@ -40,6 +41,9 @@ const Order = mongoose.model('Order', orderSchema);
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// Serve the frontend files (index.html) from this folder
+app.use(express.static(__dirname));
 
 // --- Connect to MongoDB ---
 mongoose.connect(process.env.MONGO_URI)
@@ -130,6 +134,11 @@ app.get('/api/orders', authMiddleware, async (req, res) => {
 app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
   await Order.deleteOne({ _id: req.params.id, user: req.user.id });
   res.json({ msg: 'Order cancelled' });
+});
+
+// --- Serve index.html for the root path ---
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 // --- START SERVER ---
