@@ -1,11 +1,12 @@
+require('dotenv').config();
+
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
-const bcrypt = require('bcrypt'); // Add bcrypt for password hashing
+const bcrypt = require('bcrypt');
 
-// Replace with your own secret in real projects!
-const JWT_SECRET = 'secret_key_for_demo';
+const JWT_SECRET = process.env.JWT_SECRET || 'secret_key_for_demo';
 
 // --- Models ---
 const userSchema = new mongoose.Schema({
@@ -41,10 +42,9 @@ app.use(cors());
 app.use(express.json());
 
 // --- Connect to MongoDB ---
-mongoose.connect(
-  'mongodb+srv://abiabi9486842923_db_user:abi@cluster0.k4uyqp3.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0'
-).then(() => console.log('Connected to MongoDB'))
-  .catch(err => console.log('Mongo Error:', err));
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('Connected to MongoDB'))
+  .catch(err => console.log('Mongo Error:', err.message));
 
 // --- Middleware to Protect Routes ---
 function authMiddleware(req, res, next) {
@@ -61,11 +61,10 @@ function authMiddleware(req, res, next) {
 
 // --- AUTH ROUTES ---
 
-// Registration with password hashing
 app.post('/api/auth/register', async (req, res) => {
   const { name, email, password } = req.body;
   try {
-    const hashedPassword = await bcrypt.hash(password, 10); // hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
     const user = await User.create({ name, email, password: hashedPassword });
     res.json({ msg: 'Account created', user: { name, email } });
   } catch (err) {
@@ -73,7 +72,6 @@ app.post('/api/auth/register', async (req, res) => {
   }
 });
 
-// Login with password verification
 app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body;
   const user = await User.findOne({ email });
@@ -82,7 +80,11 @@ app.post('/api/auth/login', async (req, res) => {
   const isPasswordValid = await bcrypt.compare(password, user.password);
   if (!isPasswordValid) return res.status(401).json({ msg: 'Wrong email or password' });
 
-  const token = jwt.sign({ id: user._id, name: user.name, email: user.email }, JWT_SECRET, { expiresIn: '2h' });
+  const token = jwt.sign(
+    { id: user._id, name: user.name, email: user.email },
+    JWT_SECRET,
+    { expiresIn: '2h' }
+  );
   res.json({ msg: 'Login successful', token, user: { id: user._id, name: user.name, email: user.email } });
 });
 
@@ -131,4 +133,5 @@ app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
 });
 
 // --- START SERVER ---
-app.listen(5500, () => console.log('IBM Store backend running on http://localhost:5500'));
+const PORT = process.env.PORT || 5500;
+app.listen(PORT, () => console.log(`IBM Store backend running on http://localhost:${PORT}`));
